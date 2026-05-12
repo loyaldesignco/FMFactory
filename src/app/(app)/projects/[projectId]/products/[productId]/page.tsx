@@ -65,7 +65,9 @@ export default async function ProductPage({
     mockupIds.length > 0
       ? await supabase
           .from("mockup_pins")
-          .select("id, mockup_id, artwork_file_id, x, y, label, notes, width_mm, height_mm, print_method, pantone")
+          .select(
+            "id, mockup_id, artwork_file_id, x, y, label, notes, width_mm, height_mm, print_method, pantone, finish, substrate, placement_anchor, placement_offset_mm, colors, approved_at, approved_by",
+          )
           .in("mockup_id", mockupIds)
       : { data: [] as MockupPin[] };
 
@@ -283,6 +285,7 @@ export default async function ProductPage({
                     mockupUrl={mockupUrls[m.storage_path]}
                     pins={mockupPins}
                     artworkFiles={artwork ?? []}
+                    artworkUrls={artworkUrls}
                     references={(references ?? []).filter((r) =>
                       mockupPins.some((p) => p.id === r.pin_id),
                     )}

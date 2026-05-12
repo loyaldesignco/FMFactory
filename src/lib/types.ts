@@ -53,6 +53,12 @@ export interface Mockup {
   sort_order: number;
 }
 
+export interface PinColor {
+  name?: string;
+  pantone?: string;
+  hex?: string;
+}
+
 export interface MockupPin {
   id: string;
   mockup_id: string;
@@ -65,6 +71,13 @@ export interface MockupPin {
   height_mm: number | null;
   print_method: string | null;
   pantone: string | null;
+  finish: string | null;
+  substrate: string | null;
+  placement_anchor: string | null;
+  placement_offset_mm: number | null;
+  colors: PinColor[];
+  approved_at: string | null;
+  approved_by: string | null;
 }
 
 export interface PinReference {
