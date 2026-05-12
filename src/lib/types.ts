@@ -66,3 +66,51 @@ export interface MockupPin {
   print_method: string | null;
   pantone: string | null;
 }
+
+export interface PinReference {
+  id: string;
+  pin_id: string;
+  storage_path: string;
+  caption: string | null;
+  technique: string | null;
+  created_at: string;
+}
+
+export type SampleStatus =
+  | "pending"
+  | "revision_requested"
+  | "rejected"
+  | "approved";
+
+export interface Sample {
+  id: string;
+  product_id: string;
+  submitted_by: string;
+  status: SampleStatus;
+  factory_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SampleImage {
+  id: string;
+  sample_id: string;
+  storage_path: string;
+  caption: string | null;
+  created_at: string;
+}
+
+export type ReviewDecision =
+  | "approved"
+  | "revision_requested"
+  | "rejected"
+  | "comment";
+
+export interface SampleReview {
+  id: string;
+  sample_id: string;
+  reviewer_id: string;
+  decision: ReviewDecision;
+  comment: string | null;
+  created_at: string;
+}

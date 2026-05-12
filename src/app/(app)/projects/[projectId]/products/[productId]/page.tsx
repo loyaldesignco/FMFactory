@@ -4,13 +4,22 @@ import { createClient } from "@/lib/supabase/server";
 import { FileUploader } from "@/components/FileUploader";
 import { MockupPinEditor } from "@/components/MockupPinEditor";
 import { SpecsEditor } from "@/components/SpecsEditor";
+import { SamplesSection } from "@/components/SamplesSection";
 import {
   uploadArtwork,
   uploadMockup,
   deleteArtwork,
   deleteMockup,
 } from "@/lib/actions/files";
-import type { ArtworkFile, Mockup, MockupPin } from "@/lib/types";
+import type {
+  ArtworkFile,
+  Mockup,
+  MockupPin,
+  PinReference,
+  Sample,
+  SampleImage,
+  SampleReview,
+} from "@/lib/types";
 
 const SIGNED_URL_TTL = 60 * 60; // 1h
 
@@ -60,11 +69,83 @@ export default async function ProductPage({
           .in("mockup_id", mockupIds)
       : { data: [] as MockupPin[] };
 
-  // Signed URLs for artwork downloads + mockup display
+  const pinIds = (pins ?? []).map((p) => p.id);
+  const { data: references } =
+    pinIds.length > 0
+      ? await supabase
+          .from("pin_references")
+          .select("id, pin_id, storage_path, caption, technique, created_at")
+          .in("pin_id", pinIds)
+          .order("created_at", { ascending: true })
+      : { data: [] as PinReference[] };
+
+  // Sample submissions + reviews
+  const { data: samples } = await supabase
+    .from("samples")
+    .select("id, product_id, submitted_by, status, factory_notes, created_at, updated_at")
+    .eq("product_id", productId)
+    .order("created_at", { ascending: false });
+
+  const sampleIds = (samples ?? []).map((s) => s.id);
+  const [{ data: sampleImages }, { data: sampleReviews }] = await Promise.all([
+    sampleIds.length > 0
+      ? supabase
+          .from("sample_images")
+          .select("id, sample_id, storage_path, caption, created_at")
+          .in("sample_id", sampleIds)
+      : Promise.resolve({ data: [] as SampleImage[] }),
+    sampleIds.length > 0
+      ? supabase
+          .from("sample_reviews")
+          .select("id, sample_id, reviewer_id, decision, comment, created_at")
+          .in("sample_id", sampleIds)
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [] as SampleReview[] }),
+  ]);
+
+  const participantIds = Array.from(
+    new Set([
+      ...(samples ?? []).map((s) => s.submitted_by),
+      ...(sampleReviews ?? []).map((r) => r.reviewer_id),
+    ]),
+  );
+  const { data: participantProfiles } =
+    participantIds.length > 0
+      ? await supabase
+          .from("profiles")
+          .select("id, full_name, email, company")
+          .in("id", participantIds)
+      : { data: [] as { id: string; full_name: string | null; email: string; company: string | null }[] };
+
+  const nameById: Record<string, string> = {};
+  for (const p of participantProfiles ?? []) {
+    nameById[p.id] = p.full_name ?? p.email;
+  }
+
+  const imagesBySample: Record<string, SampleImage[]> = {};
+  for (const img of sampleImages ?? []) {
+    (imagesBySample[img.sample_id] ??= []).push(img);
+  }
+  const reviewsBySample: Record<string, SampleReview[]> = {};
+  for (const r of sampleReviews ?? []) {
+    (reviewsBySample[r.sample_id] ??= []).push(r);
+  }
+
+  // Signed URLs for everything we render
   const artworkUrls = await signedUrls(
     supabase,
     "artwork",
     (artwork ?? []).map((a) => a.storage_path),
+  );
+  const referenceUrls = await signedUrls(
+    supabase,
+    "references",
+    (references ?? []).map((r) => r.storage_path),
+  );
+  const sampleUrls = await signedUrls(
+    supabase,
+    "samples",
+    (sampleImages ?? []).map((i) => i.storage_path),
   );
   const mockupUrls = await signedUrls(
     supabase,
@@ -202,6 +283,10 @@ export default async function ProductPage({
                     mockupUrl={mockupUrls[m.storage_path]}
                     pins={mockupPins}
                     artworkFiles={artwork ?? []}
+                    references={(references ?? []).filter((r) =>
+                      mockupPins.some((p) => p.id === r.pin_id),
+                    )}
+                    referenceUrls={referenceUrls}
                     canEdit={canEdit}
                   />
                 </div>
@@ -209,6 +294,26 @@ export default async function ProductPage({
             })}
           </div>
         )}
+      </section>
+
+      <section>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted">
+            Samples & approvals
+          </h2>
+        </div>
+        <SamplesSection
+          productId={product.id}
+          samples={(samples ?? []) as Sample[]}
+          imagesBySample={imagesBySample}
+          reviewsBySample={reviewsBySample}
+          imageUrls={sampleUrls}
+          reviewerNames={nameById}
+          submitterNames={nameById}
+          currentUserId={user!.id}
+          canReview={canEdit}
+          canSubmit={Boolean(membership)}
+        />
       </section>
     </div>
   );

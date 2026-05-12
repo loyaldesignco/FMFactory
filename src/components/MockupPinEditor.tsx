@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { ArtworkFile, Mockup, MockupPin } from "@/lib/types";
+import type { ArtworkFile, Mockup, MockupPin, PinReference } from "@/lib/types";
 import { savePin, deletePin, type PinPayload } from "@/lib/actions/pins";
+import { PinReferences } from "./PinReferences";
 
 interface Props {
   mockup: Mockup;
   mockupUrl: string;
   pins: MockupPin[];
   artworkFiles: ArtworkFile[];
+  references: PinReference[];
+  referenceUrls: Record<string, string>;
   canEdit: boolean;
 }
 
@@ -16,7 +19,15 @@ interface DraftPin extends Omit<MockupPin, "id"> {
   id: string | null;
 }
 
-export function MockupPinEditor({ mockup, mockupUrl, pins, artworkFiles, canEdit }: Props) {
+export function MockupPinEditor({
+  mockup,
+  mockupUrl,
+  pins,
+  artworkFiles,
+  references,
+  referenceUrls,
+  canEdit,
+}: Props) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftPin | null>(null);
   const [pending, startTransition] = useTransition();
@@ -46,7 +57,8 @@ export function MockupPinEditor({ mockup, mockupUrl, pins, artworkFiles, canEdit
   const activePin = activeId
     ? pins.find((p) => p.id === activeId) ?? null
     : null;
-  const editing = draft ?? (activePin && canEdit ? { ...activePin } : null);
+  const editing: DraftPin | null =
+    draft ?? (activePin ? { ...activePin } : null);
 
   const save = (payload: DraftPin) => {
     startTransition(async () => {
@@ -131,7 +143,16 @@ export function MockupPinEditor({ mockup, mockupUrl, pins, artworkFiles, canEdit
             onDelete={
               editing.id ? () => editing.id && remove(editing.id) : undefined
             }
-          />
+          >
+            {editing.id && (
+              <PinReferences
+                pinId={editing.id}
+                references={references.filter((r) => r.pin_id === editing.id)}
+                referenceUrls={referenceUrls}
+                canEdit={canEdit}
+              />
+            )}
+          </PinForm>
         ) : (
           <div className="rounded border border-line bg-white p-4 text-sm text-muted">
             {canEdit
@@ -197,6 +218,7 @@ function PinForm({
   onSave,
   onCancel,
   onDelete,
+  children,
 }: {
   pin: DraftPin;
   artworkFiles: ArtworkFile[];
@@ -207,6 +229,7 @@ function PinForm({
   onSave: () => void;
   onCancel: () => void;
   onDelete?: () => void;
+  children?: React.ReactNode;
 }) {
   return (
     <div className="rounded border border-line bg-white p-4 space-y-3">
@@ -343,6 +366,10 @@ function PinForm({
         >
           Close
         </button>
+      )}
+
+      {children && (
+        <div className="pt-3 border-t border-line">{children}</div>
       )}
     </div>
   );
